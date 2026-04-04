@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0] - 2026-04-05
+
+### Added
+- Renamed from "AWS SES Bounce Alert System" to "AWS Alert Automation"
+- Multi-service architecture supporting SES, EC2, RDS, Billing, IAM, and VPC monitoring
+- Shared Lambda function for centralized alert routing (replaces per-service Lambda functions)
+- Per-service notification routing via service-specific environment variables
+- AWS Budget billing alerts for forecasted and actual spending thresholds
+- CloudTrail IAM audit monitoring for security events and access logging
+- EC2 instance count and CPU utilization monitoring
+- RDS database monitoring (CPU, storage, connections, replication lag)
+- VPC network egress and NAT gateway monitoring
+- Single Function vs Multiple Functions documentation for architecture choices
+- How It Works, Benefits & Limitations sections for all services
+- Shared infrastructure documentation with per-service routing configuration
+
+### Changed
+- All services now publish to shared SNS topic `shared-alert-routing`
+- Single Lambda function `shared-alert-router` handles routing for all services
+- Configuration system supports service-specific webhook and email overrides
+- Updated directory structure to include `shared/` directory for shared resources
+
+### Deprecated
+- Individual service Lambda functions (replaced by shared function)
+
 ## [1.0.0] - 2026-04-03
 
 ### Added
