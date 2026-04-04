@@ -5,23 +5,24 @@ set -euo pipefail
 # SES Bounce Alert Setup — Email + Slack Notifications
 #
 # This script creates all AWS resources needed for SES bounce monitoring.
-# Edit the configuration section below before running.
+# All configuration is read from config/config.env
 #=============================================================================
 
-# ===================== CONFIGURATION — EDIT THESE =====================
-REGION="us-east-1"
-AWS_PROFILE="your-aws-profile"                  # Your AWS CLI profile name
-SLACK_WEBHOOK_URL="https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
-ALERT_EMAILS=("alert1@yourdomain.com" "alert2@yourdomain.com")
-EMAIL_SENDER="no-reply@yourdomain.com"          # Must be a verified SES identity
-# ======================================================================
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CONFIG_FILE="$SCRIPT_DIR/../../config/config.env"
+
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "ERROR: config/config.env not found!"
+    echo "Run: cp config/config.env.example config/config.env"
+    echo "Then fill in your values."
+    exit 1
+fi
+source "$CONFIG_FILE"
 
 export AWS_PROFILE
+REGION="$AWS_REGION"
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-SNS_TOPIC_NAME="ses-bounce-alerts"
-LAMBDA_FUNCTION_NAME="ses-bounce-to-slack"
-LAMBDA_ROLE_NAME="ses-bounce-lambda-role"
-CONFIG_SET_NAME="ses-bounce-tracking"
+ALERT_EMAILS_CSV="$ALERT_EMAILS"
 
 echo "============================================"
 echo "  SES Bounce Alert Setup"
@@ -99,15 +100,15 @@ echo ""
 #-----------------------------------------------------------------------------
 echo "[3/7] Creating Lambda Function: $LAMBDA_FUNCTION_NAME ..."
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR"
+LAMBDA_DIR="$SCRIPT_DIR/../lambda"
+cd "$LAMBDA_DIR"
 
 zip -j lambda_function.zip lambda_function.py > /dev/null 2>&1
 
 echo "  Waiting 10s for IAM role propagation ..."
 sleep 10
 
-ALERT_EMAILS_CSV=$(IFS=,; echo "${ALERT_EMAILS[*]}")
+ALERT_EMAILS_CSV="$ALERT_EMAILS"
 
 if aws lambda get-function --function-name "$LAMBDA_FUNCTION_NAME" --region "$REGION" 2>/dev/null; then
     echo "  Function exists, updating ..."

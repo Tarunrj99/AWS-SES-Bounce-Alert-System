@@ -3,21 +3,20 @@ set -euo pipefail
 
 #=============================================================================
 # Teardown — Remove all SES bounce alert resources
-#
-# Edit the CONFIGURATION section to match your setup.
 #=============================================================================
 
-# ===================== CONFIGURATION — EDIT THESE =====================
-REGION="us-east-1"
-AWS_PROFILE="your-aws-profile"
-# ======================================================================
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CONFIG_FILE="$SCRIPT_DIR/../../config/config.env"
+
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "ERROR: config/config.env not found!"
+    exit 1
+fi
+source "$CONFIG_FILE"
 
 export AWS_PROFILE
+REGION="$AWS_REGION"
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-SNS_TOPIC_NAME="ses-bounce-alerts"
-LAMBDA_FUNCTION_NAME="ses-bounce-to-slack"
-LAMBDA_ROLE_NAME="ses-bounce-lambda-role"
-CONFIG_SET_NAME="ses-bounce-tracking"
 SNS_TOPIC_ARN="arn:aws:sns:${REGION}:${ACCOUNT_ID}:${SNS_TOPIC_NAME}"
 
 echo "This will remove ALL SES bounce alert resources:"
