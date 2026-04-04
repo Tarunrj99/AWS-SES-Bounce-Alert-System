@@ -1,4 +1,4 @@
-# Contributing
+# Contributing to AWS Alert Automation
 
 Thanks for your interest in contributing to this project!
 
@@ -27,9 +27,22 @@ Thanks for your interest in contributing to this project!
 
 ## Ideas for Contributions
 
+### New Services
+- EC2 instance and CPU monitoring alerts
+- RDS database monitoring (CPU, storage, connections, replication lag)
+- AWS Billing and Budget alerts for cost control
+- IAM and CloudTrail audit monitoring for security events
+- VPC network egress and NAT gateway monitoring
+
+### Infrastructure & Tooling
 - Terraform / CloudFormation / CDK versions of the setup
 - Support for additional notification channels (PagerDuty, Microsoft Teams, Discord)
-- Daily/weekly digest email summarizing bounce statistics
-- Dashboard or web UI for viewing bounce trends
-- Support for complaint event alerts (not just bounce)
-- Multi-region support
+- Daily/weekly digest email summarizing statistics
+- Dashboard or web UI for viewing trends and history
+- Multi-region deployment automation
+
+### Shared Lambda Architecture
+- Per-service notification routing documentation
+- Custom webhook templating system
+- Lambda performance optimization
+- Structured logging for better debugging

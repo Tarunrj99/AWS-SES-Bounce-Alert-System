@@ -2,7 +2,7 @@
 
 Monitor AWS SES email bounces with real-time Slack alerts and rate-based email notifications.
 
-> **New here?** Start with the [main README](../README.md) for an overview of the full system.
+> **New here?** Start with the [main README](../README.md) for an overview of the AWS Alert Automation system.
 
 ---
 
@@ -110,11 +110,42 @@ This removes only SES-specific resources. It will ask for confirmation before pr
 
 ---
 
+## How It Works, Benefits & Limitations
+
+### How It Works
+
+- **SES bounce events** flow through Configuration Set → SNS Topic → Lambda → Slack/Email
+- **CloudWatch alarms** monitor bounce/complaint RATES and trigger at configured thresholds
+- **Per-bounce alerts** go to Slack only (to avoid email flood). **Rate-based alerts** go to both Slack and email.
+- **Hybrid approach**: per-event for visibility, rate-based for escalation
+
+### Benefits
+
+1. **Real-time per-bounce visibility** with full SMTP diagnostics (status codes, rejection reasons, sender/recipient details)
+2. **Dual-channel alerting** — Slack for volume/visibility, email for escalation and team notification
+3. **Protects SES sending reputation** — AWS suspends sending at 10% bounce rate or 0.1% complaint rate; catch issues before they escalate
+4. **Zero cost** — runs entirely within AWS Free Tier (Lambda, SNS, CloudWatch)
+5. **Recovery notifications** when bounce/complaint rates return to normal, confirming the issue is resolved
+6. **Configurable thresholds** based on your actual baseline metrics, not generic defaults
+
+### Limitations
+
+1. **No automatic remediation** — doesn't clean mailing lists for you; you must act on alerts manually
+2. **No per-recipient trend tracking** — alerts per-bounce but doesn't track patterns over time for individual addresses
+3. **No bounce content analysis** — monitors delivery status and SMTP codes, not why content was rejected (e.g., spam filters)
+4. **Per-bounce Slack alerts can flood channel** on bad days (by design; rate-based alarms provide escalation path)
+5. **CloudWatch SES reputation metrics can be delayed** 5-15 minutes; alarms may lag behind actual bounce events
+6. **No built-in suppression list management** — you must manually clean lists or integrate with external tools
+7. **Single region per deployment** — each region requires separate setup; shared resources run in one region
+
+---
+
 ## Related Documentation
 
 | Topic | Where |
 |-------|-------|
 | Fill in configuration | [config/README.md](../config/README.md) |
+| Shared infrastructure | [shared/README.md](../shared/README.md) |
 | Change thresholds | [Main README → Configuration](../README.md#configuration) |
 | Stop/pause alerts | [Main README → Stopping / Pausing Alerts](../README.md#stopping--pausing-alerts) |
 | Bounce type reference | [Main README → Bounce Type Reference](../README.md#bounce-type-reference) |
