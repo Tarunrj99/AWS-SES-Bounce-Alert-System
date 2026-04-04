@@ -13,29 +13,24 @@ set -euo pipefail
 # Complaint Rate:
 #   - Above 0.1% : AWS will SUSPEND sending
 #
-# Edit the CONFIGURATION section below before running.
-# Thresholds should be set relative to your account's baseline.
-# Run this to check your baseline:
-#   aws cloudwatch get-metric-statistics \
-#       --namespace "AWS/SES" --metric-name "Reputation.BounceRate" \
-#       --start-time "$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%S)" \
-#       --end-time "$(date -u +%Y-%m-%dT%H:%M:%S)" \
-#       --period 86400 --statistics Average --region us-east-1
+# All configuration is read from config/config.env
+# Run ./check-baseline.sh first to determine your thresholds.
 #=============================================================================
 
-# ===================== CONFIGURATION — EDIT THESE =====================
-REGION="us-east-1"
-AWS_PROFILE="your-aws-profile"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CONFIG_FILE="$SCRIPT_DIR/../../config/config.env"
 
-# Thresholds (decimal: 0.01 = 1%, 0.03 = 3%, 0.0035 = 0.35%)
-BOUNCE_WARNING_THRESHOLD=0.01      # 1% — set to ~1.5x your baseline
-BOUNCE_CRITICAL_THRESHOLD=0.03     # 3% — set to ~4x your baseline
-COMPLAINT_THRESHOLD=0.0035         # 0.35% — set above current baseline
-# ======================================================================
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "ERROR: config/config.env not found!"
+    echo "Run: cp config/config.env.example config/config.env"
+    exit 1
+fi
+source "$CONFIG_FILE"
 
 export AWS_PROFILE
+REGION="$AWS_REGION"
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-SNS_TOPIC_ARN="arn:aws:sns:${REGION}:${ACCOUNT_ID}:ses-bounce-alerts"
+SNS_TOPIC_ARN="arn:aws:sns:${REGION}:${ACCOUNT_ID}:${SNS_TOPIC_NAME}"
 
 echo "============================================"
 echo "  SES Bounce Rate Alarms Setup"

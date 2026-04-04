@@ -37,8 +37,10 @@ This system gives you **instant visibility** before it's too late:
 ## Table of Contents
 
 - [Architecture](#architecture)
+- [Directory Structure](#directory-structure)
 - [What the Alerts Look Like](#what-the-alerts-look-like)
 - [Quick Start (5 minutes)](#quick-start-5-minutes)
+- [Available Service Alerts](#available-service-alerts)
 - [Configuration](#configuration)
 - [Stopping / Pausing Alerts](#stopping--pausing-alerts)
 - [Alert Strategy Explained](#alert-strategy-explained)
@@ -182,11 +184,53 @@ This system gives you **instant visibility** before it's too late:
 
 ---
 
+## Directory Structure
+
+```
+AWS-SES-Bounce-Alert-System/
+├── README.md                          # This file — start here
+├── LICENSE
+├── CONTRIBUTING.md
+├── CHANGELOG.md
+├── .gitignore
+│
+├── config/                            # One-time configuration (fill once, use everywhere)
+│   ├── README.md                      # How to configure
+│   ├── config.env.example             # Template — copy to config.env
+│   └── config.env                     # YOUR values (gitignored, never committed)
+│
+└── ses/                               # SES Bounce Alerts
+    ├── README.md                      # SES-specific setup guide
+    ├── scripts/
+    │   ├── setup.sh                   # Creates SNS, IAM, Lambda, SES Config Set
+    │   ├── setup-alarms.sh            # Creates CloudWatch alarms
+    │   ├── check-baseline.sh          # Check your current bounce/complaint rates
+    │   ├── test.sh                    # Test using AWS bounce simulator
+    │   └── teardown.sh               # Remove all SES alert resources
+    └── lambda/
+        └── lambda_function.py         # Lambda function (Python 3.12)
+```
+
+---
+
+## Available Service Alerts
+
+Pick the services you need. Each has its own directory with a README and setup scripts. **You can set up one, some, or all — they are independent.**
+
+| Service | Directory | What It Monitors | Setup Guide | Status |
+|---------|-----------|-----------------|-------------|--------|
+| **SES Bounce Alerts** | [`ses/`](ses/) | Email bounces, bounce rate, complaint rate | [ses/README.md](ses/README.md) | Available |
+| More services | Coming soon | CloudWatch, RDS, EC2, etc. | — | Planned |
+
+> **Before setting up any service:** Fill in your [`config/config.env`](config/config.env.example) first — see the [Configuration Guide](config/README.md).
+
+> **Shared infrastructure:** All services use a single SNS topic and Lambda function. This avoids creating unnecessary duplicate resources. The Lambda routes alerts based on event type.
+
+---
+
 ## Quick Start (5 minutes)
 
 ### Prerequisites
-
-Before you begin, make sure you have:
 
 - [ ] AWS CLI v2 installed ([install guide](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html))
 - [ ] AWS profile configured (`aws configure` or SSO)
@@ -194,80 +238,65 @@ Before you begin, make sure you have:
 - [ ] At least one verified SES domain or email identity
 - [ ] Slack Incoming Webhook URL ([create one here](https://api.slack.com/messaging/webhooks))
 
-### Step 1: Download & Configure
+### Step 1: Download & Configure (One Time Only)
 
 ```bash
 git clone https://github.com/your-username/aws-ses-bounce-alerts.git
 cd aws-ses-bounce-alerts
+
+# Copy the config template
+cp config/config.env.example config/config.env
+
+# Fill in your values (only need to do this once)
+nano config/config.env
 ```
 
-Open `setup-ses-bounce-alerts.sh` and edit the **CONFIGURATION** section at the top:
+All scripts read from `config/config.env` — **you never need to edit individual scripts.** See the [Configuration Guide](config/README.md) for what each variable means.
+
+### Step 2: Check Your Baseline
 
 ```bash
-# ===================== CONFIGURATION — EDIT THESE =====================
-REGION="us-east-1"                    # Your AWS region where SES is set up
-AWS_PROFILE="your-aws-profile"        # Your AWS CLI profile name
-SLACK_WEBHOOK_URL="https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
-ALERT_EMAILS=("you@yourdomain.com" "team@yourdomain.com")
-EMAIL_SENDER="no-reply@yourdomain.com"
-# ======================================================================
+chmod +x ses/scripts/*.sh
+./ses/scripts/check-baseline.sh
 ```
 
-Also edit `setup-bounce-rate-alarms.sh` with the same `REGION` and `AWS_PROFILE`, and optionally adjust thresholds.
+This shows your current bounce/complaint rates. Update thresholds in `config/config.env` based on results.
 
-### Step 2: Run Setup
+### Step 3: Run Setup
 
 ```bash
-chmod +x *.sh
-./setup-ses-bounce-alerts.sh
+./ses/scripts/setup.sh
 ```
 
-You'll see each resource being created:
-```
-[1/7] Creating SNS Topic: ses-bounce-alerts ...
-  Topic ARN: arn:aws:sns:us-east-1:123456789:ses-bounce-alerts
-
-[2/7] Creating IAM Role: ses-bounce-lambda-role ...
-  Role created.
-
-[3/7] Creating Lambda Function: ses-bounce-to-slack ...
-  Lambda ARN: arn:aws:lambda:us-east-1:123456789:function:ses-bounce-to-slack
-...
-```
-
-### Step 3: Attach to Your SES Identities
+### Step 4: Attach to Your SES Identities
 
 ```bash
-# Run this for EACH domain or email identity you send from:
+# Run for EACH domain/email identity:
 aws sesv2 put-email-identity-configuration-set-attributes \
     --email-identity "yourdomain.com" \
     --configuration-set-name "ses-bounce-tracking" \
-    --region us-east-1 \
-    --profile your-aws-profile
+    --region us-east-1
 ```
 
-> **Tip:** List all your identities first:
-> ```bash
-> aws sesv2 list-email-identities --region us-east-1 --profile your-aws-profile
-> ```
-
-### Step 4: Set Up Rate Alarms
+### Step 5: Set Up Rate Alarms
 
 ```bash
-./setup-bounce-rate-alarms.sh
+./ses/scripts/setup-alarms.sh
 ```
 
-### Step 5: Test It
+### Step 6: Test It
 
 ```bash
-./test-bounce.sh your-verified-sender@yourdomain.com
+./ses/scripts/test.sh
 ```
 
-This sends to `bounce@simulator.amazonses.com` — AWS's test address that always bounces. Check your Slack channel within 1-2 minutes.
+Check Slack within 1-2 minutes for the bounce alert.
 
 ---
 
 ## Configuration
+
+> **Full config setup:** See the [Configuration Guide](config/README.md) for first-time setup.
 
 ### Environment Variables (Lambda)
 
@@ -540,32 +569,57 @@ Yes. The Lambda handles both SESv1 (`notificationType` field) and SESv2 (`eventT
 
 The current setup supports one Slack webhook. To send to multiple channels, either:
 1. Create a Slack workflow that forwards messages to other channels
-2. Modify `lambda_function.py` to call multiple webhook URLs (add a `SLACK_WEBHOOK_URL_2` env var)
+2. Modify [`ses/lambda/lambda_function.py`](ses/lambda/lambda_function.py) to call multiple webhook URLs (add a `SLACK_WEBHOOK_URL_2` env var)
 </details>
 
 <details>
 <summary><strong>Can I add Microsoft Teams instead of Slack?</strong></summary>
 
-Yes — modify the `send_to_slack()` function in `lambda_function.py` to format and POST to a Teams webhook URL instead. The message format will need to change from Slack Blocks to Teams Adaptive Cards.
+Yes — modify the `send_to_slack()` function in [`ses/lambda/lambda_function.py`](ses/lambda/lambda_function.py) to format and POST to a Teams webhook URL instead. The message format will need to change from Slack Blocks to Teams Adaptive Cards.
+</details>
+
+<details>
+<summary><strong>Where do I configure everything?</strong></summary>
+
+One file: [`config/config.env`](config/config.env.example). Copy the example, fill it in once, and every script reads from it automatically. See the [Configuration Guide](config/README.md).
 </details>
 
 ---
 
 ## Files
 
+> Click any file or directory to go to its README or source.
+
 ```
-aws-ses-bounce-alerts/
-├── README.md                       # This file
-├── LICENSE                         # MIT License
-├── CONTRIBUTING.md                 # Contribution guidelines
-├── CHANGELOG.md                    # Version history
-├── .gitignore                      # Git ignore rules
-├── lambda_function.py              # Lambda function (Python 3.12)
-├── setup-ses-bounce-alerts.sh      # Main setup script
-├── setup-bounce-rate-alarms.sh     # CloudWatch alarm setup
-├── test-bounce.sh                  # Test using AWS bounce simulator
-└── teardown.sh                     # Remove all resources
+AWS-SES-Bounce-Alert-System/
+│
+├── README.md                          ← You are here
+├── LICENSE                            # MIT License
+├── CONTRIBUTING.md                    # How to contribute
+├── CHANGELOG.md                       # Version history
+├── .gitignore                         # Git ignore rules
+│
+├── config/                            # ★ One-time configuration
+│   ├── README.md                      # → How to fill in config
+│   ├── config.env.example             # Template (tracked in git)
+│   └── config.env                     # Your values (gitignored)
+│
+└── ses/                               # ★ SES Bounce Alerts
+    ├── README.md                      # → SES setup guide
+    ├── scripts/
+    │   ├── setup.sh                   # Creates SNS, IAM, Lambda, Config Set
+    │   ├── setup-alarms.sh            # Creates CloudWatch alarms
+    │   ├── check-baseline.sh          # Check current rates before picking thresholds
+    │   ├── test.sh                    # Test using AWS bounce simulator
+    │   └── teardown.sh               # Remove all SES resources
+    └── lambda/
+        └── lambda_function.py         # Lambda function (Python 3.12)
 ```
+
+| Start Here | What It Covers |
+|-----------|---------------|
+| [config/README.md](config/README.md) | Fill in credentials and thresholds (one time) |
+| [ses/README.md](ses/README.md) | Set up SES bounce alerts (step by step) |
 
 ---
 

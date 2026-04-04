@@ -1,0 +1,47 @@
+# Lambda deployment package
+lambda_function.zip
+*.zip
+
+# Configuration (contains real credentials)
+config/config.env
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.key
+
+# AWS credentials (NEVER commit these)
+credentials
+credentials.*
+*access_key*
+*secret_key*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Logs
+*.log
+
+# Terraform (if used later)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
